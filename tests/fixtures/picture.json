@@ -1,0 +1,61 @@
+{
+ "columns": 2,
+ "columnWidths": {
+  "1": 173,
+  "2": 173
+ },
+ "fonts": {
+  "default": {
+   "face": "Arial",
+   "size": 10
+  }
+ },
+ "styles": {
+  "num": {
+   "font": "default",
+   "border": {
+    "style": "Solid",
+    "width": 1
+   },
+   "horizontalAlignment": "Center",
+   "verticalAlignment": "Center"
+  }
+ },
+ "areas": [
+  {
+   "name": "Логотип",
+   "rows": [
+    {
+     "height": 227,
+     "cells": [
+      {
+       "col": 2,
+       "text": "рядом с картинкой",
+       "style": "num"
+      }
+     ]
+    },
+    {
+     "height": 10,
+     "cells": []
+    }
+   ]
+  }
+ ],
+ "drawings": [
+  {
+   "type": "Picture",
+   "name": "КартинкаЛоготипа",
+   "line": "None",
+   "pictureSize": "Stretch",
+   "begin": {
+    "row": 1,
+    "col": 1
+   },
+   "end": {
+    "row": 2,
+    "col": 2
+   }
+  }
+ ]
+}

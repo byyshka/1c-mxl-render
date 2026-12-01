@@ -1,0 +1,56 @@
+{
+ "columns": 2,
+ "columnWidths": {
+  "1": 130,
+  "2": 130
+ },
+ "fonts": {
+  "default": {
+   "face": "Arial",
+   "size": 10
+  }
+ },
+ "styles": {
+  "num": {
+   "font": "default",
+   "border": {
+    "style": "Solid",
+    "width": 1
+   },
+   "horizontalAlignment": "Center",
+   "verticalAlignment": "Center"
+  }
+ },
+ "areas": [
+  {
+   "name": "Строка",
+   "rows": [
+    {
+     "height": 68,
+     "cells": [
+      {
+       "col": 1,
+       "text": "ПОДП",
+       "style": "num"
+      },
+      {
+       "col": 2,
+       "param": "Значение",
+       "style": "num"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "namedAreas": [
+  {
+   "name": "Подпись",
+   "cols": "1"
+  },
+  {
+   "name": "Значение",
+   "cols": "2"
+  }
+ ]
+}

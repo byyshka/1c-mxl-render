@@ -1,0 +1,4 @@
+# 1C export files (XML, BSL) are kept byte for byte: BOM and CRLF as the platform writes them.
+*.xml -text
+*.bsl -text
+*.png binary

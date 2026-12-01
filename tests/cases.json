@@ -1,0 +1,4643 @@
+{
+  "_note": "Expectations were written before the first run. A case passes only if every listed expectation holds. First run 9/11: cases 9 and 10 used a row area for join and a cell parameter for a picture; both are wrong usage in 1C (join needs a column area or an intersection, a picture in a cell parameter prints as text). The fixtures were rebuilt to the way print forms really do it; the expectations stayed the same. Second run 10/12: the picture fixture named its drawing like its area; 1C then cannot find the area. That is a real trap, so a lint check and case 13 were added for it, and the fixture drawing was renamed. Acceptance on three vendor templates (TORG-12, UPD, ERP act): the scale warning fired on all of them, because vendor forms are wider than the page by design and print with auto-scale. It became INFO scale; case 8 still requires the line, the runner now looks for 'scale:'. Case 16 was added after a TORG-12 draft showed an amount cut in a narrow column while the same amount was whole elsewhere on the page: the check searched for the value, not for each occurrence. Cases 17-18 came from a DeepSeek Harness test round on an INV-3 form: no page break in a job and one probe per job were the two biggest gaps it hit. Case 19 came from round 4: to keep its run apart the agent redirected LOCALAPPDATA, 1C then tried to write to C:\\ and hung on a dialog; render.ps1 got -CacheDir. Cases 20-22 came from round 4 in DSH Desktop (TTN form): printSettings margins are hundredths of mm and prepare.py read them as mm (1000 mm margins, export failed); the layout width counted unused trailing columns and merges of other column sets; there was no way to mimic the module's ПроверитьВывод pagination. Cases 24-25 came from round 5 (M-11 form, DSH Desktop): the module prints \"Страница N\" in the header it repeats after a page break, breakIfNoFit repeated areas without parameters; a parameter sat in two cells of the line (two columns printed one value) and no check reported it. After cases 24-25 were added, case 22 (green the day before) failed in a remote desktop session: the redirected default printer made ПроверитьВывод count one sheet less than the PDF export, one row went to a sheet of its own without the header. The helper now sets the printer to Microsoft Print to PDF; 25/25. Cases 26-29 came from round 6 (TORG-12 through the MCP tools): the module prints per-sheet totals before the break; --module emptied parameters the module fills from data (Параметры.Заполнить(СтрокаТовары)) or by a built name (\"Итого\"+Ключ+\"НаСтранице\"); a cut copy of a non-probed header parameter in 50 probe rows was counted as CLIPPED. Cases 30-34 came from the review before publication (Grok and own): the layout line matched template_orientation and took a Landscape template for a Landscape job; a probe value that is the start of a longer whole value was found inside it, so a cut was missed; render.ps1 deleted every PDF/PNG in -Out; rowHeight went through eval; a misspelt orientation silently gave Portrait. Cases 35-36: 1C windows flashed on every render; the configuration load is skipped when the template and the service configuration are unchanged since the last load, and 1C runs with hidden windows. Case 37 came from round 7 (UPD): probe rows were inserted after the last line, pushed the footer to a later sheet and split it there, which gave a false CLIPPED on a footer value; probes now go after the form on sheets of their own.",
+  "cases": [
+    {
+      "name": "clean layout renders without findings",
+      "template": "fixtures/clean.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 2,
+              "Наименование": "Бумага офисная А4 210x297",
+              "Количество": "10"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 0,
+        "scale": false
+      }
+    },
+    {
+      "name": "border in the row format is reported",
+      "template": "fixtures/row-border.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [
+          "row-border"
+        ],
+        "clipped": 0,
+        "scale": false
+      }
+    },
+    {
+      "name": "zero-height picture is reported",
+      "template": "fixtures/zero-picture.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [
+          "drawing-size"
+        ],
+        "clipped": 0,
+        "scale": false
+      }
+    },
+    {
+      "name": "text longer than a fixed row is reported as clipped",
+      "template": "fixtures/clean.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Количество": "5",
+              "Наименование": "Бумага офисная для лазерных принтеров белая матовая 210x297 А4 80 г/м2 для двусторонней печати и копий, пачка 500 листов"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 1,
+        "scale": false
+      }
+    },
+    {
+      "name": "the same long text fits when the row height is raised",
+      "template": "fixtures/clean.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "rowHeight": 60,
+            "params": {
+              "НомерСтроки": 1,
+              "Количество": "5",
+              "Наименование": "Бумага офисная для лазерных принтеров белая матовая 210x297 А4 80 г/м2 для двусторонней печати и копий, пачка 500 листов"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 0,
+        "scale": false
+      }
+    },
+    {
+      "name": "probe without a height rule finds clipped lengths",
+      "template": "fixtures/clean.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Сверло по металлу",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ],
+        "probe": {
+          "area": "Строка",
+          "param": "Наименование",
+          "from": 30,
+          "to": 120,
+          "step": 6
+        }
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": ">0",
+        "scale": false
+      }
+    },
+    {
+      "name": "probe with a generous height rule finds nothing",
+      "template": "fixtures/clean.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Сверло по металлу",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ],
+        "probe": {
+          "area": "Строка",
+          "param": "Наименование",
+          "from": 30,
+          "to": 120,
+          "step": 6,
+          "rowHeight": "13 * ceil(n / 30) + 6"
+        }
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 0,
+        "scale": false
+      }
+    },
+    {
+      "name": "layout wider than the page is reported",
+      "template": "fixtures/wide.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 0,
+        "scale": true
+      }
+    },
+    {
+      "name": "join puts column areas side by side",
+      "template": "fixtures/join.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Строка|Подпись"
+          },
+          {
+            "area": "Строка|Значение",
+            "join": true,
+            "params": {
+              "Значение": "AAA1"
+            }
+          },
+          {
+            "area": "Строка|Значение",
+            "join": true,
+            "params": {
+              "Значение": "BBB2"
+            }
+          },
+          {
+            "area": "Строка|Значение",
+            "join": true,
+            "params": {
+              "Значение": "CCC3"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 0,
+        "scale": false,
+        "same_line": [
+          "ПОДП",
+          "AAA1",
+          "BBB2",
+          "CCC3"
+        ]
+      }
+    },
+    {
+      "name": "picture goes into a named drawing",
+      "template": "fixtures/picture.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Логотип",
+            "drawings": {
+              "КартинкаЛоготипа": "fixtures/pixel.png"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 0,
+        "scale": false,
+        "images": 1
+      }
+    },
+    {
+      "name": "unknown area fails loudly",
+      "template": "fixtures/clean.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "НетТакойОбласти"
+          }
+        ]
+      },
+      "expect": {
+        "exit": "nonzero",
+        "output_contains": "НетТакойОбласти"
+      }
+    },
+    {
+      "name": "unknown drawing name fails loudly",
+      "template": "fixtures/picture.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Логотип",
+            "drawings": {
+              "НетТакогоРисунка": "fixtures/pixel.png"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "exit": "nonzero",
+        "output_contains": "НетТакогоРисунка"
+      }
+    },
+    {
+      "name": "area and drawing with the same name are reported",
+      "template": "fixtures/name-clash.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Логотип"
+          }
+        ]
+      },
+      "expect": {
+        "exit": "nonzero",
+        "output_contains": "WARN name-clash"
+      }
+    },
+    {
+      "name": "draft of a plain form finds the line area and probes it",
+      "template": "fixtures/clean.xml",
+      "draft": [],
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": ">0",
+        "output_contains": "line area Строка x3"
+      }
+    },
+    {
+      "name": "draft of a form without a line area says so and still renders",
+      "template": "fixtures/picture.xml",
+      "draft": [],
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 0,
+        "output_contains": "line area -"
+      }
+    },
+    {
+      "name": "a value cut in one place is reported even if it is whole in another",
+      "template": "fixtures/clean.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "rowHeight": 60,
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Бумага офисная для лазерных принтеров белая матовая 210x297 А4 80 г/м2 для двусторонней печати и копий, пачка 500 листов",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 2,
+              "Наименование": "Бумага офисная для лазерных принтеров белая матовая 210x297 А4 80 г/м2 для двусторонней печати и копий, пачка 500 листов",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": ">0"
+      }
+    },
+    {
+      "name": "pageBreak starts a new sheet",
+      "template": "fixtures/clean.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "pageBreak": true
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 0,
+        "scale": false,
+        "pages_fit": 2
+      }
+    },
+    {
+      "name": "two probes in one job both run",
+      "template": "fixtures/clean.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Сверло по металлу",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ],
+        "probes": [
+          {
+            "area": "Строка",
+            "param": "Наименование",
+            "from": 30,
+            "to": 60,
+            "step": 10
+          },
+          {
+            "area": "Строка",
+            "param": "Количество",
+            "from": 3,
+            "to": 30,
+            "step": 9
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": ">0",
+        "output_contains": "probe: 8 rows of 'Строка', Количество"
+      }
+    },
+    {
+      "name": "own cache folder keeps the service infobase apart",
+      "template": "fixtures/clean.xml",
+      "cache_dir": "cache-19",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 0,
+        "file_exists": "cache-19/ib-cf/1Cv8.1CD"
+      }
+    },
+    {
+      "name": "template margins are read by the platform (hundredths of mm in XML)",
+      "template": "fixtures/margins.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 0,
+        "output_contains": "template_margins_mm=25 25 10 10"
+      }
+    },
+    {
+      "name": "layout width counts only the columns in use",
+      "template": "fixtures/extra-columns.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 0,
+        "output_contains": "widest column set 129.9 mm"
+      }
+    },
+    {
+      "name": "breakIfNoFit breaks the page and repeats the header",
+      "template": "fixtures/clean.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 2,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 3,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 4,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 5,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 6,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 7,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 8,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 9,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 10,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 11,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 12,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 13,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 14,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 15,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 16,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 17,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 18,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 19,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 20,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 21,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 22,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 23,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 24,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 25,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 26,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 27,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 28,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 29,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 30,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 31,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 32,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 33,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 34,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 35,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 36,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 37,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 38,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 39,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 40,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 41,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 42,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 43,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 44,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 45,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 46,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 47,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 48,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 49,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 50,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 51,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 52,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 53,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 54,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 55,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 56,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 57,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 58,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 59,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "breakIfNoFit": {
+              "repeat": [
+                "Шапка"
+              ]
+            },
+            "params": {
+              "НомерСтроки": 60,
+              "Наименование": "Сверло по металлу 6 мм",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 0,
+        "pages_fit_min": 2,
+        "text_on_every_page": "Тестовая форма"
+      }
+    },
+    {
+      "name": "draft with the print module leaves parameters it never mentions empty",
+      "template": "fixtures/clean.xml",
+      "draft": [
+        "--module",
+        "fixtures/module.bsl"
+      ],
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "output_contains": "not in the module: НомерСтроки"
+      }
+    },
+    {
+      "name": "breakIfNoFit repeats an area with parameters, {page} is the sheet number",
+      "template": "fixtures/clean.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 2,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 3,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 4,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 5,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 6,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 7,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 8,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 9,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 10,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 11,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 12,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 13,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 14,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 15,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 16,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 17,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 18,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 19,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 20,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 21,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 22,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 23,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 24,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 25,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 26,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 27,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 28,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 29,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 30,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 31,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 32,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 33,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 34,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 35,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 36,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 37,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 38,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 39,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 40,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 41,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 42,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 43,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 44,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 45,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 46,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 47,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 48,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 49,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 50,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 51,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 52,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 53,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 54,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 55,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 56,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 57,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 58,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 59,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 60,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "repeat": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Лист {page}",
+                    "Количество": ""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 0,
+        "pages_fit_min": 2,
+        "page_text": {
+          "2": "Лист 2"
+        }
+      }
+    },
+    {
+      "name": "a parameter placed in two cells of one area is reported",
+      "template": "fixtures/dup-param.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 0,
+        "output_contains": "INFO dup-param: area Строка: Количество in 2 cells"
+      }
+    },
+    {
+      "name": "breakIfNoFit outputs the 'before' areas on the old sheet, {page} is that sheet",
+      "template": "fixtures/clean.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 2,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 3,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 4,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 5,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 6,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 7,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 8,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 9,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 10,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 11,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 12,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 13,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 14,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 15,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 16,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 17,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 18,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 19,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 20,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 21,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 22,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 23,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 24,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 25,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 26,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 27,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 28,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 29,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 30,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 31,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 32,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 33,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 34,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 35,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 36,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 37,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 38,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 39,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 40,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 41,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 42,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 43,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 44,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 45,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 46,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 47,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 48,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 49,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 50,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 51,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 52,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 53,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 54,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 55,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 56,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 57,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 58,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 59,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 60,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "before": [
+                {
+                  "area": "Строка",
+                  "params": {
+                    "НомерСтроки": "",
+                    "Наименование": "Итого по листу {page}",
+                    "Количество": ""
+                  }
+                }
+              ],
+              "with": [
+                "Строка"
+              ]
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 0,
+        "pages_fit_min": 2,
+        "page_text": {
+          "1": "Итого по листу 1"
+        }
+      }
+    },
+    {
+      "name": "draft with a module that fills an area from data keeps unnamed parameters filled",
+      "template": "fixtures/clean.xml",
+      "draft": [
+        "--module",
+        "fixtures/module-fill.bsl"
+      ],
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "output_contains": "not named in the module: НомерСтроки, Наименование, Количество (kept filled"
+      }
+    },
+    {
+      "name": "draft counts a name built by concatenation as mentioned",
+      "template": "fixtures/clean.xml",
+      "draft": [
+        "--module",
+        "fixtures/module-concat.bsl"
+      ],
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "output_contains": "not in the module: Количество (left empty)"
+      }
+    },
+    {
+      "name": "a cut copy of another parameter in probe rows is a NOTE, not CLIPPED",
+      "template": "fixtures/clean.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5 штук в упаковке по сто двадцать"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ],
+        "probe": {
+          "area": "Строка",
+          "param": "Наименование",
+          "from": 20,
+          "to": 40,
+          "step": 10
+        }
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 1,
+        "output_contains": "NOTE probe-copy"
+      }
+    },
+    {
+      "name": "layout line takes the job's orientation, not the template's",
+      "template": "fixtures/landscape.xml",
+      "job": {
+        "orientation": "Portrait",
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 0,
+        "output_contains": "printable width 160 mm"
+      }
+    },
+    {
+      "name": "a cut value is reported even when a longer value containing it is whole",
+      "template": "fixtures/clean.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Бумага офисная для лазерных принтеров белая матовая 210x297 А4 80 г/м2 для двусторонней печати и копий",
+              "Количество": "5"
+            },
+            "rowHeight": 6
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 2,
+              "Наименование": "Бумага офисная для лазерных принтеров белая матовая 210x297 А4 80 г/м2 для двусторонней печати и копий и сканеров",
+              "Количество": "5"
+            },
+            "rowHeight": 40
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 1
+      }
+    },
+    {
+      "name": "files in the output folder that are not render outputs are kept",
+      "template": "fixtures/clean.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 0,
+        "keeps_file": "keep.pdf"
+      }
+    },
+    {
+      "name": "a rowHeight formula that is not arithmetic is refused",
+      "template": "fixtures/clean.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ],
+        "probe": {
+          "area": "Строка",
+          "param": "Наименование",
+          "from": 30,
+          "to": 40,
+          "step": 10,
+          "rowHeight": "(12).__class__.__name__.__len__() * 10"
+        }
+      },
+      "expect": {
+        "exit": "nonzero",
+        "output_contains": "rowHeight"
+      }
+    },
+    {
+      "name": "an unknown orientation fails loudly",
+      "template": "fixtures/clean.xml",
+      "job": {
+        "orientation": "Landscap",
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": "nonzero",
+        "output_contains": "Landscap"
+      }
+    },
+    {
+      "name": "an unchanged template skips the configuration load on the next render",
+      "template": "fixtures/clean.xml",
+      "cache_dir": "cache-35",
+      "runs": 2,
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "777777"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 0,
+        "output_contains": "configuration unchanged",
+        "text_count": {
+          "777777": 1
+        }
+      }
+    },
+    {
+      "name": "a changed template is loaded again in the same cache",
+      "template": "fixtures/dup-param.xml",
+      "cache_dir": "cache-35",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "777777"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 0,
+        "output_lacks": "configuration unchanged",
+        "text_count": {
+          "777777": 2
+        }
+      }
+    },
+    {
+      "name": "probe rows do not change the pagination of the form itself",
+      "template": "fixtures/clean.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ],
+        "probe": {
+          "area": "Строка",
+          "param": "Наименование",
+          "from": 30,
+          "to": 150,
+          "step": 3
+        }
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "pages_fit_min": 2,
+        "page_text": {
+          "1": "Подпись"
+        }
+      }
+    },
+    {
+      "name": "draft probes a wrapping text cell, not a date inside template text",
+      "_note": "real form 24.11.2026: the draft probed ДатаРО from «№ [НомерРО] от [ДатаРО] г.» instead of СкладРО",
+      "template": "fixtures/template-cell.xml",
+      "draft": [],
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "output_contains": "probe СкладРО"
+      }
+    },
+    {
+      "name": "a template cell printed with all its parameters empty is reported",
+      "_note": "real form 24.11.2026: the empty-line case printed «Расходный ордер на товары № от г.»",
+      "template": "fixtures/template-cell.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерРО": "26081",
+              "ДатаРО": "30.10.2026",
+              "СкладРО": "Склад на Лесной",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерРО": "",
+              "ДатаРО": "",
+              "СкладРО": "",
+              "Количество": ""
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 0,
+        "output_contains": "INFO empty-template: area Строка row 2 col 1"
+      }
+    },
+    {
+      "name": "paths with square brackets work, and a job.json kept in the output folder is not overwritten",
+      "_note": "review 25.11.2026: -Path took [ ] as wildcards; the prepared job overwrote <out>/job.json",
+      "template": "fixtures/clean.xml",
+      "files_in_out": true,
+      "out_dir": "case-40 [brackets]",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ],
+        "probe": {
+          "area": "Строка",
+          "param": "Наименование",
+          "from": 30,
+          "to": 33
+        }
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "output_contains": "probe: 4 rows"
+      }
+    },
+    {
+      "name": "a cf folder in the cache that is not the tool's is refused, not deleted",
+      "_note": "review 25.11.2026: -CacheDir on a project folder deleted its configuration dump in cf",
+      "template": "fixtures/clean.xml",
+      "cache_dir": "cache-41",
+      "foreign_cf": true,
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": "nonzero",
+        "output_contains": "is not mxl-render's service configuration",
+        "file_exists": "cache-41/cf/keep.txt"
+      }
+    },
+    {
+      "name": "a template the platform rejects fails the load by its exit code",
+      "_note": "review 25.11.2026: 1C exits 1 with 'Исключение XDTO' in the log, no 'error' word; the old template was rendered",
+      "template": "fixtures/rejected.xml",
+      "cache_dir": "cache-42",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": "nonzero",
+        "output_contains": "Configuration load failed (exit code 1"
+      }
+    },
+    {
+      "name": "a probe rowHeight given as a number is used as a fixed height",
+      "_note": "review 25.11.2026: a JSON number crashed prepare.py with a traceback",
+      "template": "fixtures/clean.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ],
+        "probe": {
+          "area": "Строка",
+          "param": "Наименование",
+          "rowHeight": 40,
+          "from": 30,
+          "to": 33
+        }
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "output_contains": "rowHeight = 40"
+      }
+    },
+    {
+      "name": "a parameter the area does not have is reported and left out of the clip check",
+      "_note": "review 25.11.2026: it was reported as CLIPPED (found whole 0); a typo went unnoticed",
+      "template": "fixtures/clean.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименованиe": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 0,
+        "output_contains": "NOTE unknown-param: area Строка has no parameter Наименованиe"
+      }
+    },
+    {
+      "name": "breakIfNoFit 'with' takes {area, params} like 'repeat' and 'before'",
+      "_note": "review 25.11.2026: 'with' areas were measured empty; the effect on height is not visible on these fixtures, the case proves the form is accepted",
+      "template": "fixtures/clean.xml",
+      "job": {
+        "outputs": [
+          {
+            "area": "Шапка"
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 1,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "with": [
+                {
+                  "area": "Подвал",
+                  "params": {}
+                }
+              ],
+              "repeat": [
+                "Шапка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 2,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "with": [
+                {
+                  "area": "Подвал",
+                  "params": {}
+                }
+              ],
+              "repeat": [
+                "Шапка"
+              ]
+            }
+          },
+          {
+            "area": "Строка",
+            "params": {
+              "НомерСтроки": 3,
+              "Наименование": "Гайка М6 оцинкованная",
+              "Количество": "5"
+            },
+            "breakIfNoFit": {
+              "with": [
+                {
+                  "area": "Подвал",
+                  "params": {}
+                }
+              ],
+              "repeat": [
+                "Шапка"
+              ]
+            }
+          },
+          {
+            "area": "Подвал"
+          }
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "warn": [],
+        "clipped": 0,
+        "pages_fit": 1
+      }
+    }
+  ]
+}

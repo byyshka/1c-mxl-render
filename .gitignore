@@ -1,0 +1,4 @@
+tests/work/
+tests/.case-*.json
+__pycache__/
+out/

@@ -1,0 +1,111 @@
+{
+ "columns": 3,
+ "columnWidths": {
+  "1": 43,
+  "2": 432,
+  "3": 86
+ },
+ "fonts": {
+  "default": {
+   "face": "Arial",
+   "size": 10
+  },
+  "bold": {
+   "face": "Arial",
+   "size": 10,
+   "bold": true
+  }
+ },
+ "styles": {
+  "title": {
+   "font": "bold",
+   "horizontalAlignment": "Center"
+  },
+  "cell": {
+   "font": "default",
+   "border": {
+    "style": "Solid",
+    "width": 1
+   },
+   "verticalAlignment": "Center",
+   "wrap": true
+  },
+  "num": {
+   "font": "default",
+   "border": {
+    "style": "Solid",
+    "width": 1
+   },
+   "horizontalAlignment": "Center",
+   "verticalAlignment": "Center"
+  }
+ },
+ "areas": [
+  {
+   "name": "Шапка",
+   "rows": [
+    {
+     "height": 80,
+     "cells": [
+      {
+       "col": 1,
+       "span": 3,
+       "text": "Тестовая форма",
+       "style": "title"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Строка",
+   "rows": [
+    {
+     "height": 68,
+     "cells": [
+      {
+       "col": 1,
+       "param": "НомерСтроки",
+       "style": "num"
+      },
+      {
+       "col": 2,
+       "param": "Наименование",
+       "style": "cell"
+      },
+      {
+       "col": 3,
+       "param": "Количество",
+       "style": "num"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Подвал",
+   "rows": [
+    {
+     "height": 80,
+     "cells": [
+      {
+       "col": 1,
+       "span": 3,
+       "text": "Подпись ____________",
+       "style": "title"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Запас",
+   "rows": [
+    {
+     "height": 10,
+     "cells": []
+    }
+   ]
+  }
+ ]
+}
